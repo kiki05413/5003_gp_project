@@ -1,0 +1,52 @@
+.estate-row { display: block !important; }
+.estate-row-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 16px; }
+.estate-listing-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.estate-listing-summary span { padding: 3px 7px; background: #eef6ef; color: #526a61; border-radius: 999px; font-size: 12px; }
+.inline-editor { width: 100%; max-width: 100%; min-width: 0; overflow: hidden; margin-top: 16px; padding: 18px; border-top: 1px solid #d4e2d5; background: #f6fbf6; }
+.inline-editor .section-heading { margin-bottom: 15px; }
+.inline-editor h3 { font-size: 16px; }
+.inline-editor .listing-row { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.listing-row label { display: grid; gap: 6px; font-size: 12px; color: #52655b; }
+.listing-remove { grid-column: 1 / -1; align-self: end; justify-self: start; white-space: nowrap; }
+.generator-field { display: grid; gap: 6px; }
+.generator-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.generator-input-row input[type="number"] { min-width: 0; }
+.random-option { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12px; color: #5e756d; }
+.random-option input[type="checkbox"], .random-all input[type="checkbox"] { width: 15px; height: 15px; min-height: 15px; padding: 0; margin: 0; border: 0; box-shadow: none; }
+.random-option input[type="checkbox"]:focus, .random-all input[type="checkbox"]:focus { outline: none; box-shadow: none; }
+.random-option input[type="checkbox"]:focus-visible, .random-all input[type="checkbox"]:focus-visible { outline: 1px solid #0f766e; outline-offset: 2px; }
+.generator-institution-field { grid-column: 1 / -1; display: grid; gap: 8px; padding: 14px; border: 1px solid #cfdfd2; border-radius: 10px; background: #f7fbf7; }
+.generator-institution-field > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.generator-institution-field > label small { color: #0f766e; font-size: 12px; font-weight: 700; }
+.generator-institution-field select { min-height: 112px; }
+.field-help { margin: 0; color: #64766c; font-size: 12px; line-height: 1.55; }
+.user-status-action { min-width: 72px; height: 36px; padding: 7px 12px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.operation-log-list { border-top: 1px solid #dce4dc; }
+.operation-log-row { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid #dce4dc; }
+.operation-log-row time { color: #718379; font-size: 12px; white-space: nowrap; }
+.operation-log-main { min-width: 0; }
+.operation-log-main strong { color: #173d35; font-size: 13px; }
+.operation-log-main p { margin: 4px 0 0; color: #64766c; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.operation-log-actor { color: #527066; font-size: 12px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .operation-log-row { grid-template-columns: 1fr; gap: 5px; align-items: start; }
+  .operation-log-actor { white-space: normal; }
+}
+.preview-results { margin-top: 18px; padding-top: 18px; border-top: 1px solid #dce4dc; }
+.preview-heading { margin-bottom: 12px; }
+.preview-heading h3 { margin: 0; color: #163d34; }
+.preview-scope { color: #64766c; font-size: 12px; }
+.preview-list { display: grid; gap: 10px; }
+.preview-card { padding: 14px; border: 1px solid #cfdfd2; background: #fbfefb; }
+.preview-card-header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.preview-card-header strong { color: #173d35; }
+.preview-card-header p { margin: 4px 0 0; color: #64766c; font-size: 12px; }
+.preview-facts { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 12px; color: #526a61; font-size: 12px; }
+.preview-facts span { padding: 3px 7px; background: #eef6ef; border-radius: 999px; }
+.preview-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid #dce4dc; }
+@media (max-width: 760px) {
+  .estate-row-header { grid-template-columns: 1fr; gap: 10px; }
+  .preview-card-header { flex-direction: column; }
+  .preview-card-header .row-actions { width: 100%; }
+  .preview-card-header .row-actions button { flex: 1; }
+}

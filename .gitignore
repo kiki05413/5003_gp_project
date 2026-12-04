@@ -1,0 +1,18 @@
+# Python
+backend/.venv/
+backend/.pytest_cache/
+backend/.ruff_cache/
+backend/**/__pycache__/
+*.py[cod]
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local configuration and data
+backend/.env
+frontend/.env.local
+*.sqlite3
+*.log
+.DS_Store

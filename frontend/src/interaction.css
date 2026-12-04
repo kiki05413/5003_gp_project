@@ -1,0 +1,1 @@
+button,button *{cursor:pointer}button:disabled,button:disabled *{cursor:not-allowed}.leaflet-tooltip,.leaflet-popup{pointer-events:none}.leaflet-interactive{cursor:pointer}.info-hint,.info-hint *{cursor:help}

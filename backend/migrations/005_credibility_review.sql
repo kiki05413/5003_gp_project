@@ -1,0 +1,2 @@
+CREATE TABLE credibility_revisions (id BIGSERIAL PRIMARY KEY, estate_id BIGINT NOT NULL REFERENCES estates(id), level VARCHAR(10) NOT NULL CHECK(level IN ('HIGH','MEDIUM','LOW')), reason TEXT NOT NULL, published_by_user_id BIGINT NOT NULL REFERENCES users(id), is_current BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX credibility_current_estate_idx ON credibility_revisions(estate_id) WHERE is_current;
