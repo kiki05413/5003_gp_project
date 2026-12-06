@@ -16,3 +16,4 @@ frontend/.env.local
 *.sqlite3
 *.log
 .DS_Store
+Video-Netwise.mp4

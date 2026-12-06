@@ -81,7 +81,8 @@ school-net-property-matcher/
 ├── docs/                        # Architecture, decisions, planning, and database diagrams
 │   └── database/er-diagrams/    # Per-table entity-attribute diagrams used by the report
 ├── tools/demo-db.sh             # Manual Homebrew PostgreSQL control on macOS
-├── Netwise-report.md            # Formal written report
+├── Netwise-report.md            # Formal English written report
+├── Netwise-report-bilingual.md  # Bilingual written report
 └── README.md                    # Project documentation
 ```
 
@@ -264,6 +265,10 @@ Do not commit credentials, tokens, private database URLs, or populated `.env` fi
 The formal written report is available at [Netwise-report.md](Netwise-report.md).
 
 正式書面報告位於 [Netwise-report.md](Netwise-report.md)。
+
+The bilingual report is available at [Netwise-report-bilingual.md](Netwise-report-bilingual.md).
+
+雙語報告位於 [Netwise-report-bilingual.md](Netwise-report-bilingual.md)。
 
 The screencast script is available at [Netwise-video-script.md](Netwise-video-script.md).
 
