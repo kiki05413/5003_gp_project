@@ -4,10 +4,10 @@
 
 | Group member / 組員姓名 | Student No. / 學號 | Undergraduate major / 本科專業 |
 |---|---|---|
-| AU YEUNG Chun Ki | 60213119 | [Undergraduate major] / [本科專業] |
-| CHEUNG Chun man | 60846734 | [Undergraduate major] / [本科專業] |
-| HU Qi | 60602703 | Management Science |
-| NING Ke | 61118010 | [Undergraduate major] / [本科專業] |
+| AU YEUNG Chun Ki / AU YEUNG Chun Ki | 60213119 | Internet of Things / 物聯網 |
+| CHEUNG Chun man / CHEUNG Chun man | 60846734 | Data Science and Big Data Technology / 數據科學與大數據技術 |
+| HU Qi / HU Qi | 60602703 | Management Science / 管理科學 |
+| NING Ke / NING Ke | 61118010 | Architecture / 建築學 |
 
 ## 2. Contribution Statement / 貢獻聲明
 
@@ -140,8 +140,313 @@ erDiagram
     ESTATES ||--o{ ESTATE_EDUCATION_INSTITUTIONS : references
     MTR_STATIONS ||--o{ ESTATE_MTR_DISTANCES : measures
     ESTATES ||--o{ ESTATE_MTR_DISTANCES : measures
-    SIMULATION_JOBS ||--o{ SIMULATION_JOB_ERRORS : records
+    SYSTEM_METADATA
+    SCHEMA_MIGRATIONS
 ```
+
+#### Entity-Attribute Diagrams and Table Structures / 實體—屬性圖及各表結構
+
+The following diagrams and data dictionaries are aligned with the PostgreSQL migrations currently used by Netwise. They document the attributes, keys, constraints, and purpose of each persisted table.
+
+以下圖表及資料字典均按照 Netwise 目前使用的 PostgreSQL 遷移結構整理，記錄每張持久化資料表的屬性、鍵、約束及用途。
+
+The appendix covers the 19 persisted tables represented by the current schema, including business data, reference catalogs, audit records, system metadata, and migration tracking.
+
+本附錄涵蓋目前資料庫結構中的 19 張持久化資料表，包括業務資料、參考目錄、審計記錄、系統元資料及遷移追蹤資料表。
+
+### 1. `users`
+
+![users](docs/database/er-diagrams/01-users.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate key / 代理主鍵 |
+| `username` | VARCHAR(50) | NOT NULL UNIQUE | Login name, unique across the system / 登入名稱，全系統唯一 |
+| `display_name` | VARCHAR(100) | NOT NULL | Name shown in the interface / 介面顯示名稱 |
+| `password_hash` | TEXT | NOT NULL | Salted password hash; plaintext is never stored / 加鹽密碼雜湊，不存明文 |
+| `role` | VARCHAR(10) | CHECK PARENT/ADMIN | Persisted role: PARENT or ADMIN / 持久化角色：家長或管理員 |
+| `is_active` | BOOLEAN | NOT NULL DEFAULT true | Account can sign in only while true / 帳戶是否可登入 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+### 2. `regions`
+
+![regions](docs/database/er-diagrams/02-regions.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `code` | VARCHAR(20) | NOT NULL UNIQUE | Stable region code used across releases / 跨版本引用的穩定區碼 |
+| `name_zh` | VARCHAR(100) | NOT NULL | Chinese display name / 中文名稱 |
+| `name_en` | VARCHAR(100) | NOT NULL | English display name / 英文名稱 |
+| `sort_order` | INTEGER | NOT NULL DEFAULT 0 | Ordering weight in the interface / 介面排序權重 |
+| `source_name` | TEXT | NOT NULL | Provenance label of the reference data / 參考資料來源名稱 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `is_active` | BOOLEAN | NOT NULL DEFAULT true | Disabled regions are hidden from search / 停用後不出現在搜尋 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 3. `districts`
+
+![districts](docs/database/er-diagrams/03-districts.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `region_id` | BIGINT | NOT NULL FK→regions | Region the district belongs to / 所屬區域 |
+| `code` | VARCHAR(30) | NOT NULL UNIQUE | Stable district code / 穩定行政區代碼 |
+| `name_zh` | VARCHAR(100) | NOT NULL | Chinese display name / 中文名稱 |
+| `name_en` | VARCHAR(100) | NOT NULL | English display name / 英文名稱 |
+| `sort_order` | INTEGER | NOT NULL DEFAULT 0 | Ordering weight in the interface / 介面排序權重 |
+| `source_name` | TEXT | NOT NULL | Provenance label / 資料來源 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 4. `school_nets`
+
+![school_nets](docs/database/er-diagrams/04-school-nets.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `net_code` | VARCHAR(20) | NOT NULL UNIQUE | Education Bureau school-net number / 教育局校網編號 |
+| `education_stage` | VARCHAR(20) | CHECK PRIMARY/SECONDARY | PRIMARY or SECONDARY / 小學或中學 |
+| `name_zh` | VARCHAR(100) | NOT NULL | Chinese name of the school net / 校網中文名稱 |
+| `name_en` | VARCHAR(150) | NULL | English name of the school net / 校網英文名稱 |
+| `source_name` | TEXT | NOT NULL | EDB or DATA.GOV.HK / 教育局或資料一線通 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 5. `school_net_versions`
+
+![school_net_versions](docs/database/er-diagrams/05-school-net-versions.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `school_net_id` | BIGINT | NOT NULL FK→school_nets | Owning school net / 所屬校網 |
+| `admission_year` | INTEGER | NOT NULL CHECK 2020–2100 | Admission year of this version / 此版本的入學年度 |
+| `coverage_summary` | TEXT | NOT NULL | Streets and estates covered by the version / 版本涵蓋的街道及屋苑 |
+| `source_name` | TEXT | NOT NULL | Source of this yearly version / 該年度版本來源 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `published_at` | DATE | NULL | Official publication date / 官方公布日期 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 6. `estates`
+
+![estates](docs/database/er-diagrams/06-estates.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `region_id` | BIGINT | NOT NULL FK→regions | Region the estate belongs to (required) / 所屬區域（必填） |
+| `district_id` | BIGINT | NULL FK→districts | Optional finer-grained district / 可選的更細行政區 |
+| `name_zh` | VARCHAR(150) | NOT NULL; UNIQUE with `region_id` | Chinese estate name / 屋苑中文名 |
+| `name_en` | VARCHAR(150) | NULL | English estate name / 屋苑英文名 |
+| `address_text` | TEXT | NULL | Free-text address / 地址文字 |
+| `latitude` | NUMERIC(9,6) | CHECK -90..90 | Latitude used for the map pin / 地圖定位用緯度 |
+| `longitude` | NUMERIC(9,6) | CHECK -180..180 | Longitude used for the map pin / 地圖定位用經度 |
+| `source_name` | TEXT | DEFAULT ADMIN_GENERATED | Origin of the record, e.g. ADMIN_GENERATED / 資料來源，例如管理員生成 |
+| `is_simulated` | BOOLEAN | NOT NULL DEFAULT true | True when the simulator produced the row / 是否由模擬器產生 |
+| `is_active` | BOOLEAN | NOT NULL DEFAULT true | Soft delete: saved estates are deactivated, not removed / 軟刪除：被收藏的屋苑只停用不刪除 |
+| `coordinate_source_name` | TEXT | NULL | Provenance of the coordinate / 座標來源名稱 |
+| `coordinate_source_url` | TEXT | NULL | Link to the coordinate source / 座標來源連結 |
+| `coordinate_version` | INTEGER | NOT NULL DEFAULT 1 | Version of the coordinate, recorded for distance provenance / 座標版本，供距離計算追溯 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+The table also enforces `UNIQUE (region_id, name_zh)` so that an estate name can recur in different regions but not within the same region.
+
+此表另外設定 `UNIQUE (region_id, name_zh)`，因此不同地區可以有相同屋苑名稱，但同一地區內不能重複。
+
+### 7. `property_listings`
+
+![property_listings](docs/database/er-diagrams/07-property-listings.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `estate_id` | BIGINT | NOT NULL FK→estates CASCADE | Estate that owns the listing / 所屬屋苑 |
+| `listing_type` | VARCHAR(10) | CHECK RENT/SALE | RENT or SALE / 租盤或售盤 |
+| `price_hkd` | INTEGER | NOT NULL CHECK >0 | Monthly rent or sale price in HKD / 月租或售價（港元） |
+| `saleable_area_sqft` | INTEGER | CHECK >0 | Saleable area in square feet / 實用面積（平方呎） |
+| `bedrooms` | SMALLINT | CHECK 0–10 | Number of bedrooms / 房間數目 |
+| `building_age` | INTEGER | CHECK 0–150 | Building age in years / 樓齡（年） |
+| `status` | VARCHAR(12) | DEFAULT ACTIVE, CHECK ACTIVE/INACTIVE | Only ACTIVE listings are searchable / 只有活躍房源可被搜尋 |
+| `is_simulated` | BOOLEAN | NOT NULL DEFAULT true | True when generated by the simulator / 是否由模擬器生成 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+### 8. `estate_school_net_mappings`
+
+![estate_school_net_mappings](docs/database/er-diagrams/08-estate-school-net-mappings.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `estate_id` | BIGINT | NOT NULL FK→estates CASCADE | Estate being mapped / 被映射的屋苑 |
+| `school_net_version_id` | BIGINT | NOT NULL FK→school_net_versions CASCADE | Yearly school-net version the mapping refers to / 指向的校網年度版本 |
+| `mapping_status` | VARCHAR(15) | CHECK VERIFIED/UNVERIFIED/REJECTED | Only VERIFIED mappings enter search / 只有已驗證映射進入搜尋 |
+| `scope_note` | TEXT | NULL | Which blocks or streets the mapping covers / 映射涵蓋的座數或街道 |
+| `verification_reason` | TEXT | NULL | Evidence recorded by the reviewer / 審核者記錄的判定依據 |
+| `created_by_user_id` | BIGINT | NULL FK→users | Administrator who entered the mapping / 錄入映射的管理員 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+The table enforces `UNIQUE (estate_id, school_net_version_id)` to prevent duplicate mappings for the same estate and school-net year.
+
+此表設定 `UNIQUE (estate_id, school_net_version_id)`，避免同一屋苑與同一校網年度出現重複映射。
+
+### 9. `favorites`
+
+![favorites](docs/database/er-diagrams/09-favorites.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `user_id` | BIGINT | PK FK→users CASCADE | Parent who saved the estate / 收藏的家長 |
+| `estate_id` | BIGINT | PK FK→estates CASCADE | Estate that was saved / 被收藏的屋苑 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | When the favourite was added / 收藏時間 |
+
+### 10. `credibility_feedbacks`
+
+![credibility_feedbacks](docs/database/er-diagrams/10-credibility-feedbacks.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `parent_id` | BIGINT | NOT NULL FK→users | Parent who submitted the feedback / 提交回饋的家長 |
+| `estate_id` | BIGINT | NOT NULL FK→estates | Estate being rated / 被評價的屋苑 |
+| `level` | VARCHAR(10) | CHECK HIGH/MEDIUM/LOW | HIGH, MEDIUM or LOW / 高、中、低 |
+| `reason` | TEXT | NOT NULL CHECK 3–1000字 | Justification, 3-1000 characters / 理由，3 至 1000 字 |
+| `status` | VARCHAR(12) | DEFAULT PENDING, CHECK four states / 四種狀態 | Review state; editing resets it to PENDING / 審核狀態，修改後回到待審 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+### 11. `credibility_revisions`
+
+![credibility_revisions](docs/database/er-diagrams/11-credibility-revisions.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `estate_id` | BIGINT | NOT NULL FK→estates | Estate whose credibility is published / 被發布可信度的屋苑 |
+| `level` | VARCHAR(10) | CHECK HIGH/MEDIUM/LOW | Published credibility level / 發布的可信度等級 |
+| `reason` | TEXT | NOT NULL | Published justification / 發布理由 |
+| `published_by_user_id` | BIGINT | NOT NULL FK→users | Administrator who published it / 發布的管理員 |
+| `is_current` | BOOLEAN | NOT NULL DEFAULT true | Exactly one revision per estate is current / 每屋苑僅一個目前版本 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 12. `education_institutions`
+
+![education_institutions](docs/database/er-diagrams/12-education-institutions.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `name_zh` | VARCHAR(150) | NOT NULL UNIQUE | Chinese name of the institution / 院校中文名 |
+| `education_stage` | VARCHAR(20) | CHECK PRIMARY/SECONDARY/TERTIARY | PRIMARY, SECONDARY or TERTIARY / 小學、中學或大專 |
+| `is_simulated` | BOOLEAN | NOT NULL DEFAULT true | True when the row is simulated / 是否為模擬資料 |
+| `name_en` | VARCHAR(150) | NULL | English name of the institution / 院校英文名 |
+| `source_name` | TEXT | NULL | Provenance label / 資料來源 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `academic_year` | INTEGER | NULL | Academic year the record describes / 對應學年 |
+| `latitude` | NUMERIC(9,6) | CHECK -90..90 | Latitude; used for tertiary distance search / 緯度，供大專院校距離查詢 |
+| `longitude` | NUMERIC(9,6) | CHECK -180..180 | Longitude / 經度 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 13. `estate_education_institutions`
+
+![estate_education_institutions](docs/database/er-diagrams/13-estate-education-institutions.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `estate_id` | BIGINT | PK FK→estates CASCADE | Estate side of the pair / 配對中的屋苑 |
+| `institution_id` | BIGINT | PK FK→education_institutions | Institution side of the pair / 配對中的院校 |
+
+### 14. `mtr_stations`
+
+![mtr_stations](docs/database/er-diagrams/14-mtr-stations.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `code` | VARCHAR(30) | NOT NULL UNIQUE | Three-letter station code such as CEN / 三字車站碼，例如 CEN |
+| `name_zh` | VARCHAR(100) | NOT NULL | Chinese station name / 車站中文名 |
+| `name_en` | VARCHAR(100) | NOT NULL | English station name / 車站英文名 |
+| `latitude` | NUMERIC(9,6) | NOT NULL CHECK -90..90 | Latitude of the station / 車站緯度 |
+| `longitude` | NUMERIC(9,6) | NOT NULL CHECK -180..180 | Longitude of the station / 車站經度 |
+| `coordinate_version` | INTEGER | NOT NULL DEFAULT 1 | Version of the coordinate used in distance rows / 距離計算所用的座標版本 |
+| `line_name` | VARCHAR(200) | NOT NULL | Line names joined by a slash (denormalised) / 以斜線連接的路線名（反規範化） |
+| `source_name` | TEXT | NOT NULL | Provenance label / 資料來源 |
+| `source_url` | TEXT | NULL | Link to the source / 來源連結 |
+| `is_active` | BOOLEAN | NOT NULL DEFAULT true | Disabled stations are ignored in search / 停用車站不參與搜尋 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 15. `estate_mtr_distances`
+
+![estate_mtr_distances](docs/database/er-diagrams/15-estate-mtr-distances.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `estate_id` | BIGINT | PK FK→estates CASCADE | Estate side of the pair / 配對中的屋苑 |
+| `station_id` | BIGINT | PK FK→mtr_stations | Station side of the pair / 配對中的車站 |
+| `distance_m` | INTEGER | NOT NULL CHECK >=0 | Straight-line distance in metres / 直線距離（米） |
+| `method` | VARCHAR(40) | CHECK =HAVERSINE_STRAIGHT_LINE | Always HAVERSINE_STRAIGHT_LINE / 固定為 Haversine 直線法 |
+| `estate_coordinate_version` | INTEGER | NOT NULL | Estate coordinate version at calculation time / 計算時的屋苑座標版本 |
+| `station_coordinate_version` | INTEGER | NOT NULL | Station coordinate version at calculation time / 計算時的車站座標版本 |
+| `calculated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | When the distance was computed / 距離計算時間 |
+
+### 16. `simulation_jobs`
+
+![simulation_jobs](docs/database/er-diagrams/16-simulation-jobs.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `requested_by_user_id` | BIGINT | NOT NULL FK→users | Administrator who started the job / 發起任務的管理員 |
+| `region_id` | BIGINT | NOT NULL FK→regions | Region being regenerated / 重新生成的區域 |
+| `school_net_version_id` | BIGINT | NOT NULL FK→school_net_versions | School-net version being regenerated / 重新生成的校網版本 |
+| `parameters` | JSONB | NOT NULL | Parameter snapshot of the run / 本次執行的參數快照 |
+| `random_seed` | BIGINT | NOT NULL | Seed that makes the run reproducible / 使結果可重現的隨機種子 |
+| `replacement_scope` | VARCHAR(40) | CHECK two values / 兩種取值 | REGION_AND_SCHOOL_NET or MIXED_REGION_AND_SCHOOL_NET / 整區整網或混合範圍 |
+| `status` | VARCHAR(12) | CHECK RUNNING/SUCCEEDED/FAILED | RUNNING, SUCCEEDED or FAILED / 執行中、成功或失敗 |
+| `estate_count` | INTEGER | NOT NULL DEFAULT 0 | Estates produced or kept by the run / 生成或保留的屋苑數 |
+| `listing_count` | INTEGER | NOT NULL DEFAULT 0 | Listings produced by the run / 生成的房源數 |
+| `error_message` | TEXT | NULL | Failure summary when the job fails / 失敗原因摘要 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+| `completed_at` | TIMESTAMPTZ | NULL | When the job finished / 任務結束時間 |
+
+### 17. `operation_logs`
+
+![operation_logs](docs/database/er-diagrams/17-operation-logs.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `id` | BIGSERIAL | PK | Surrogate primary key / 代理主鍵 |
+| `actor_user_id` | BIGINT | NOT NULL FK→users | Administrator who performed the action / 執行操作的管理員 |
+| `action` | VARCHAR(80) | NOT NULL | Action code such as ESTATE_UPDATE / 動作代碼，例如 ESTATE_UPDATE |
+| `resource_type` | VARCHAR(40) | NOT NULL | Polymorphic resource type, no foreign key / 多型資源類型，不設外鍵 |
+| `resource_id` | BIGINT | NULL | Polymorphic resource id, no foreign key / 多型資源主鍵，不設外鍵 |
+| `details` | JSONB | NOT NULL DEFAULT '{}' | Before-and-after snapshot of the change / 變更前後的明細快照 |
+| `created_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Row creation time / 建立時間 |
+
+### 18. `system_metadata`
+
+![system_metadata](docs/database/er-diagrams/18-system-metadata.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `metadata_key` | VARCHAR(100) | PK | Configuration key / 設定鍵 |
+| `metadata_value` | TEXT | NOT NULL | Configuration value / 設定值 |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Last update time / 最近更新時間 |
+
+### 19. `schema_migrations`
+
+![schema_migrations](docs/database/er-diagrams/19-schema-migrations.png)
+
+| Field / 欄位 | Type / 型別 | Key and constraints / 鍵與約束 | Purpose / 作用 |
+|---|---|---|---|
+| `version` | VARCHAR(255) | PK | Migration script that has been applied / 已套用的遷移腳本 |
+| `applied_at` | TIMESTAMPTZ | NOT NULL DEFAULT now() | When it was applied / 套用時間 |
 
 #### Schema Design / 結構設計
 
@@ -286,4 +591,4 @@ We use a map-first workspace with a primary work area, a content drawer, and an 
 ## 9. Links to Deliverables / 交付物連結
 
 - **Source code repository / 原始碼儲存庫:** [GitHub kiki05413/5003_gp_project](https://github.com/kiki05413/5003_gp_project)
-- **Video demonstration / 示範影片:** [Working video](https://github.com/kiki05413/5003_gp_project)
+- **Video demonstration / 示範影片:** [Working video](https://drive.google.com/file/d/1ffhszkyAChUHuIsWXFwYvi4XJvos6ZzB/view?usp=sharing)

@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-secret"
     jwt_expire_minutes: int = 480
     admin_username: str = "admin"
-    admin_display_name: str = "Demo Administrator"
+    admin_display_name: str = "Administrator"
     admin_password: str = "change-me-before-sharing"
     cors_origins: str = "http://localhost:5173"
 

@@ -78,7 +78,8 @@ school-net-property-matcher/
 │   ├── package.json             # Node scripts and dependencies
 │   ├── pnpm-lock.yaml           # Reproducible frontend dependency lockfile
 │   └── .env.example             # Frontend configuration template
-├── docs/                        # Architecture, decisions, and planning records
+├── docs/                        # Architecture, decisions, planning, and database diagrams
+│   └── database/er-diagrams/    # Per-table entity-attribute diagrams used by the report
 ├── tools/demo-db.sh             # Manual Homebrew PostgreSQL control on macOS
 ├── Netwise-report.md            # Formal written report
 └── README.md                    # Project documentation
@@ -263,3 +264,11 @@ Do not commit credentials, tokens, private database URLs, or populated `.env` fi
 The formal written report is available at [Netwise-report.md](Netwise-report.md).
 
 正式書面報告位於 [Netwise-report.md](Netwise-report.md)。
+
+The screencast script is available at [Netwise-video-script.md](Netwise-video-script.md).
+
+錄屏腳本位於 [Netwise-video-script.md](Netwise-video-script.md)。
+
+Per-table entity-attribute diagrams are stored in `docs/database/er-diagrams/` and are incorporated into the report’s database-design section.
+
+各資料表的實體—屬性圖存放於 `docs/database/er-diagrams/`，並已納入報告的資料庫設計部分。

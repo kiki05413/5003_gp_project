@@ -10,11 +10,11 @@ router = APIRouter(tags=["catalog"])
 @router.get("/candidates")
 def candidates(
     connection: Connection,
-    region_code: str,
-    school_net_code: str,
-    admission_year: int = Query(2026, ge=2020, le=2100),
-    education_stage: str = Query("PRIMARY", pattern="^(PRIMARY|SECONDARY)$"),
-    listing_type: str = Query("RENT", pattern="^(RENT|SALE)$"),
+    region_code: str | None = None,
+    school_net_code: str | None = None,
+    admission_year: int | None = Query(None, ge=2020, le=2100),
+    education_stage: str | None = Query(None, pattern="^(PRIMARY|SECONDARY)$"),
+    listing_type: str | None = Query(None, pattern="^(RENT|SALE)$"),
     max_budget: int = Query(..., gt=0),
     bedrooms: int | None = Query(None, ge=0, le=10),
     min_area: int | None = Query(None, gt=0),
@@ -25,21 +25,31 @@ def candidates(
         connection.execute(
             """SELECT e.id, e.name_zh, e.name_en, r.code AS region_code, r.name_zh AS region_name, r.name_en AS region_name_en, cr.level AS credibility_level, cr.reason AS credibility_reason,
                 (SELECT MIN(d.distance_m) FROM estate_mtr_distances d WHERE d.estate_id=e.id) AS nearest_mtr_distance_m,
-                MIN(pl.price_hkd) AS lowest_matching_price, COUNT(pl.id) AS matching_listing_count
+                MIN(pl.price_hkd) AS lowest_matching_price, COUNT(DISTINCT pl.id) AS matching_listing_count
             FROM estates e JOIN regions r ON r.id = e.region_id
             JOIN property_listings pl ON pl.estate_id = e.id
-            JOIN estate_school_net_mappings m ON m.estate_id = e.id AND m.mapping_status = 'VERIFIED'
-            JOIN school_net_versions snv ON snv.id = m.school_net_version_id
-            JOIN school_nets sn ON sn.id = snv.school_net_id
+            LEFT JOIN estate_school_net_mappings m ON m.estate_id = e.id AND m.mapping_status = 'VERIFIED'
+            LEFT JOIN school_net_versions snv ON snv.id = m.school_net_version_id
+            LEFT JOIN school_nets sn ON sn.id = snv.school_net_id
             LEFT JOIN credibility_revisions cr ON cr.estate_id=e.id AND cr.is_current=true
-            WHERE e.is_active = true AND pl.status = 'ACTIVE' AND pl.listing_type = %s
-              AND pl.price_hkd <= %s AND r.code = %s AND sn.net_code = %s AND snv.admission_year = %s AND sn.education_stage = %s
+            WHERE e.is_active = true AND pl.status = 'ACTIVE'
+              AND (%s::text IS NULL OR pl.listing_type = %s)
+              AND pl.price_hkd <= %s
+              AND (%s::text IS NULL OR r.code = %s)
+              AND (%s::text IS NULL OR sn.net_code = %s)
+              AND (%s::integer IS NULL OR snv.admission_year = %s)
+              AND (%s::text IS NULL OR sn.education_stage = %s)
               AND (%s::smallint IS NULL OR pl.bedrooms = %s)
               AND (%s::integer IS NULL OR pl.saleable_area_sqft >= %s)
               AND (%s::integer IS NULL OR pl.building_age <= %s)
               AND (%s::integer IS NULL OR EXISTS (SELECT 1 FROM estate_mtr_distances d WHERE d.estate_id=e.id AND d.distance_m <= %s))
             GROUP BY e.id, r.code, r.name_zh, r.name_en, cr.level, cr.reason ORDER BY CASE cr.level WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END, MIN(pl.price_hkd), e.name_zh""",
-            (listing_type, max_budget, region_code.upper(), school_net_code, admission_year, education_stage, bedrooms, bedrooms, min_area, min_area, max_age, max_age, max_mtr_distance_m, max_mtr_distance_m),
+            (listing_type, listing_type, max_budget,
+             region_code.upper() if region_code else None, region_code.upper() if region_code else None,
+             school_net_code, school_net_code, admission_year, admission_year,
+             education_stage, education_stage,
+             bedrooms, bedrooms, min_area, min_area, max_age, max_age,
+             max_mtr_distance_m, max_mtr_distance_m),
         ).fetchall()
     )
     for row in rows:
@@ -62,11 +72,11 @@ def mtr_stations(connection: Connection) -> list[dict[str, object]]:
 @router.get("/institution-candidates")
 def institution_candidates(
     connection: Connection,
-    region_code: str,
-    institution_id: int,
-    listing_type: str = Query("RENT", pattern="^(RENT|SALE)$"),
+    region_code: str | None = None,
+    institution_id: int | None = Query(None),
+    listing_type: str | None = Query(None, pattern="^(RENT|SALE)$"),
     max_budget: int = Query(..., gt=0),
-    max_distance_m: int = Query(10_000, gt=0, le=100_000),
+    max_distance_m: int | None = Query(None, gt=0, le=100_000),
 ) -> list[dict[str, object]]:
     """Match estates to a tertiary institution by straight-line distance.
 
@@ -74,35 +84,54 @@ def institution_candidates(
     relationship is calculated at query time from the two coordinate pairs.
     """
     rows = list(connection.execute(
-        """SELECT e.id,e.name_zh,e.name_en,r.code AS region_code,r.name_zh AS region_name,
-            r.name_en AS region_name_en,ei.id AS institution_id,ei.name_zh AS institution_name_zh,
-            ei.name_en AS institution_name_en,
-            ROUND((6371000 * acos(LEAST(1, GREATEST(-1,
-                cos(radians(e.latitude)) * cos(radians(ei.latitude)) *
-                cos(radians(ei.longitude - e.longitude)) +
-                sin(radians(e.latitude)) * sin(radians(ei.latitude))
-            ))))::numeric)::integer AS institution_distance_m,
-            cr.level AS credibility_level,cr.reason AS credibility_reason,
-            (SELECT MIN(d.distance_m) FROM estate_mtr_distances d WHERE d.estate_id=e.id) AS nearest_mtr_distance_m,
-            MIN(pl.price_hkd) AS lowest_matching_price,COUNT(pl.id) AS matching_listing_count
-        FROM estates e JOIN regions r ON r.id=e.region_id
-        JOIN property_listings pl ON pl.estate_id=e.id
-        CROSS JOIN education_institutions ei
-        LEFT JOIN credibility_revisions cr ON cr.estate_id=e.id AND cr.is_current=true
-        WHERE e.is_active=true AND e.latitude IS NOT NULL AND e.longitude IS NOT NULL
-          AND pl.status='ACTIVE' AND pl.listing_type=%s AND pl.price_hkd <= %s
-          AND r.code=%s AND ei.id=%s AND ei.education_stage='TERTIARY'
-          AND ei.latitude IS NOT NULL AND ei.longitude IS NOT NULL
-          AND (6371000 * acos(LEAST(1, GREATEST(-1,
-                cos(radians(e.latitude)) * cos(radians(ei.latitude)) *
-                cos(radians(ei.longitude - e.longitude)) +
-                sin(radians(e.latitude)) * sin(radians(ei.latitude))
-          )))) <= %s
-        GROUP BY e.id,r.code,r.name_zh,r.name_en,ei.id,ei.name_zh,ei.name_en,
-                 ei.latitude,ei.longitude,cr.level,cr.reason
-        ORDER BY institution_distance_m,CASE cr.level WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
-                 MIN(pl.price_hkd),e.name_zh""",
-        (listing_type, max_budget, region_code.upper(), institution_id, max_distance_m),
+        """WITH scored AS (
+            SELECT e.id,e.name_zh,e.name_en,r.code AS region_code,r.name_zh AS region_name,
+                r.name_en AS region_name_en,ei.id AS institution_id,ei.name_zh AS institution_name_zh,
+                ei.name_en AS institution_name_en,
+                ROUND((6371000 * acos(LEAST(1, GREATEST(-1,
+                    cos(radians(e.latitude)) * cos(radians(ei.latitude)) *
+                    cos(radians(ei.longitude - e.longitude)) +
+                    sin(radians(e.latitude)) * sin(radians(ei.latitude))
+                ))))::numeric)::integer AS institution_distance_m,
+                cr.level AS credibility_level,cr.reason AS credibility_reason,
+                (SELECT MIN(d.distance_m) FROM estate_mtr_distances d WHERE d.estate_id=e.id) AS nearest_mtr_distance_m,
+                (SELECT MIN(pl2.price_hkd) FROM property_listings pl2
+                 WHERE pl2.estate_id=e.id AND pl2.status='ACTIVE'
+                   AND (%s::text IS NULL OR pl2.listing_type=%s) AND pl2.price_hkd <= %s) AS lowest_matching_price,
+                (SELECT COUNT(pl2.id) FROM property_listings pl2
+                 WHERE pl2.estate_id=e.id AND pl2.status='ACTIVE'
+                   AND (%s::text IS NULL OR pl2.listing_type=%s) AND pl2.price_hkd <= %s) AS matching_listing_count
+            FROM estates e JOIN regions r ON r.id=e.region_id
+            CROSS JOIN education_institutions ei
+            LEFT JOIN credibility_revisions cr ON cr.estate_id=e.id AND cr.is_current=true
+            WHERE e.is_active=true AND e.latitude IS NOT NULL AND e.longitude IS NOT NULL
+              AND (%s::text IS NULL OR r.code=%s)
+              AND (%s::bigint IS NULL OR ei.id=%s) AND ei.education_stage='TERTIARY'
+              AND ei.latitude IS NOT NULL AND ei.longitude IS NOT NULL
+              AND EXISTS (SELECT 1 FROM property_listings pl
+                WHERE pl.estate_id=e.id AND pl.status='ACTIVE'
+                  AND (%s::text IS NULL OR pl.listing_type=%s) AND pl.price_hkd <= %s)
+              AND (%s::integer IS NULL OR
+                (6371000 * acos(LEAST(1, GREATEST(-1,
+                    cos(radians(e.latitude)) * cos(radians(ei.latitude)) *
+                    cos(radians(ei.longitude - e.longitude)) +
+                    sin(radians(e.latitude)) * sin(radians(ei.latitude))
+                )))) <= %s)
+        ), ranked AS (
+            SELECT scored.*, ROW_NUMBER() OVER (PARTITION BY id ORDER BY institution_distance_m, institution_id) AS institution_rank
+            FROM scored
+        )
+        SELECT id,name_zh,name_en,region_code,region_name,region_name_en,institution_id,institution_name_zh,
+            institution_name_en,institution_distance_m,credibility_level,credibility_reason,
+            nearest_mtr_distance_m,lowest_matching_price,matching_listing_count
+        FROM ranked WHERE institution_rank=1
+        ORDER BY institution_distance_m,CASE credibility_level WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
+                 lowest_matching_price,name_zh""",
+        (listing_type, listing_type, max_budget,
+         listing_type, listing_type, max_budget,
+         region_code.upper() if region_code else None, region_code.upper() if region_code else None,
+         institution_id, institution_id,
+         listing_type, listing_type, max_budget, max_distance_m, max_distance_m),
     ).fetchall())
     for row in rows:
         row["name_en"] = row["name_en"] or estate_name_en(row["name_zh"])

@@ -39,22 +39,24 @@ function availableLines(stations: MtrStation[]): string[] {
     .sort((a, b) => a.localeCompare(b, "zh-Hant"));
 }
 
-function FocusEstates({ estates, stations, institution }: { estates: EstateDetail[]; stations: Record<number, MtrDistance | null>; institution?: EducationInstitution | null }) {
+function FocusEstates({ estates, stations, institution, includeStations }: { estates: EstateDetail[]; stations: Record<number, MtrDistance | null>; institution?: EducationInstitution | null; includeStations: boolean }) {
   const map = useMap();
   useEffect(() => {
     const points: [number, number][] = [];
     estates.forEach((estate) => {
       if (estate.latitude !== null && estate.longitude !== null) points.push([estate.latitude, estate.longitude]);
-      const station = stations[estate.id];
-      if (station) points.push([station.latitude, station.longitude]);
+      if (includeStations) {
+        const station = stations[estate.id];
+        if (station) points.push([station.latitude, station.longitude]);
+      }
     });
     if (institution?.latitude != null && institution.longitude != null) points.push([institution.latitude, institution.longitude]);
     if (points.length) map.fitBounds(points, { padding: [92, 92], maxZoom: 15 });
-  }, [estates, institution, map, stations]);
+  }, [estates, includeStations, institution, map, stations]);
   return null;
 }
 
-export function MapBackground({ estates, showAllStations, institution }: { estates: EstateDetail[]; showAllStations: boolean; institution?: EducationInstitution | null }) {
+export function MapBackground({ estates, showAllStations, showNearestStation, institution, onEstateClick }: { estates: EstateDetail[]; showAllStations: boolean; showNearestStation: boolean; institution?: EducationInstitution | null; onEstateClick: (estate: EstateDetail) => void }) {
   const { locale } = useI18n();
   const [stations, setStations] = useState<Record<number, MtrDistance | null>>({});
   const [allStations, setAllStations] = useState<MtrStation[]>([]);
@@ -82,6 +84,7 @@ export function MapBackground({ estates, showAllStations, institution }: { estat
     return () => { active = false; };
   }, [showAllStations]);
   const nearestStations = Object.values(stations).filter((station): station is MtrDistance => station !== null);
+  const showNearestStations = showNearestStation && !showAllStations;
   const visibleStations = showAllStations
     ? allStations.filter((station) => {
       const lines = splitLineNames(station.line_name);
@@ -90,13 +93,13 @@ export function MapBackground({ estates, showAllStations, institution }: { estat
       // there is no line overlay to toggle for it.
       return lines.some((line) => visibleLines.includes(line)) || lines.every((line) => !REAL_MTR_LINE_GEOMETRIES[line]);
     })
-    : nearestStations;
+    : showNearestStations ? nearestStations : [];
   const linePaths = availableLines(allStations);
   return <div className="map-background-shell"><MapContainer className="live-map" center={[22.3193, 114.1694]} zoom={11} scrollWheelZoom>
     <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-    {(estates.length > 0 || institution) && <FocusEstates estates={estates} stations={stations} institution={institution} />}
+    {(estates.length > 0 || institution) && <FocusEstates estates={estates} stations={stations} institution={institution} includeStations={showNearestStations} />}
     {showAllStations && linePaths.filter((line) => visibleLines.includes(line)).map((line) => <Polyline key={`line-${line}`} positions={REAL_MTR_LINE_GEOMETRIES[line]} pathOptions={{ color: LINE_COLORS[line] || "#60736a", weight: 5, opacity: 0.78, lineCap: "round", lineJoin: "round" }} />)}
-    {estates.map((estate) => estate.latitude !== null && estate.longitude !== null && <CircleMarker key={`estate-${estate.id}`} center={[estate.latitude, estate.longitude]} radius={10} pathOptions={{ color: "#17483c", fillColor: "#17483c", fillOpacity: 1 }}>
+    {estates.map((estate) => estate.latitude !== null && estate.longitude !== null && <CircleMarker key={`estate-${estate.id}`} center={[estate.latitude, estate.longitude]} radius={10} pathOptions={{ color: "#17483c", fillColor: "#17483c", fillOpacity: 1 }} eventHandlers={{ click: () => onEstateClick(estate) }}>
       <Tooltip permanent direction="top" offset={[0, -10]}>{locale === "en" ? estate.name_en || translateEstateName(estate.name_zh) : estate.name_zh}</Tooltip>
     </CircleMarker>)}
     {institution?.latitude != null && institution.longitude != null && <CircleMarker center={[institution.latitude, institution.longitude]} radius={9} pathOptions={{ color: "#6c3f91", fillColor: "#a978c7", fillOpacity: 1, weight: 3 }}>

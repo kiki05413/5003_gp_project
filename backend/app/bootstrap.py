@@ -5,7 +5,7 @@ from app.security import hash_password
 
 
 def ensure_seed_admin(connection: psycopg.Connection) -> None:
-    """Create the documented local Demo administrator only when absent."""
+    """Create the documented local administrator, or normalize the old demo label."""
     settings = get_settings()
     exists = connection.execute(
         "SELECT 1 FROM users WHERE username = %s", (settings.admin_username,)
@@ -21,4 +21,10 @@ def ensure_seed_admin(connection: psycopg.Connection) -> None:
                 settings.admin_display_name,
                 hash_password(settings.admin_password),
             ),
+        )
+    else:
+        connection.execute(
+            "UPDATE users SET display_name = %s "
+            "WHERE username = %s AND display_name = 'Demo Administrator'",
+            (settings.admin_display_name, settings.admin_username),
         )
