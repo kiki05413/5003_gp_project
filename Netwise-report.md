@@ -4,10 +4,10 @@
 
 | Group member / 組員姓名 | Student No. / 學號 | Undergraduate major / 本科專業 |
 |---|---|---|
-| AU YEUNG Chun Ki / AU YEUNG Chun Ki | 60213119 | Internet of Things / 物聯網 |
-| CHEUNG Chun man / CHEUNG Chun man | 60846734 | Data Science and Big Data Technology / 數據科學與大數據技術 |
-| HU Qi / HU Qi | 60602703 | Management Science / 管理科學 |
-| NING Ke / NING Ke | 61118010 | Architecture / 建築學 |
+| AU YEUNG Chun Ki | 60213119 | Internet of Things |
+| CHEUNG Chun man | 60846734 | Data Science and Big Data Technology |
+| HU Qi | 60602703 | Management Science |
+| NING Ke | 61118010 | Architecture |
 
 ## 2. Contribution Statement / 貢獻聲明
 
@@ -591,4 +591,4 @@ We use a map-first workspace with a primary work area, a content drawer, and an 
 ## 9. Links to Deliverables / 交付物連結
 
 - **Source code repository / 原始碼儲存庫:** [GitHub kiki05413/5003_gp_project](https://github.com/kiki05413/5003_gp_project)
-- **Video demonstration / 示範影片:** [Working video](https://drive.google.com/file/d/1ffhszkyAChUHuIsWXFwYvi4XJvos6ZzB/view?usp=sharing)
+- **Video demonstration / 示範影片:** [Working video](https://drive.google.com/file/d/1Ehz9pbungd5znh2YQncmL-X_5nAO74g9/view?usp=sharing)
